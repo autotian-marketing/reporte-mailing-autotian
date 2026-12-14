@@ -266,7 +266,26 @@
     });
     const co=$('callout-puntaje');
     if(P.clientesConMaximo){
-      co.replaceChildren(el('b',null, fi(P.clientesConMaximo)+(P.clientesConMaximo===1?' cliente tiene':' clientes tienen')+' el puntaje más alto'), ': '+fi(P.maximo)+' puntos.');
+      const partes=[el('b',null, fi(P.clientesConMaximo)+(P.clientesConMaximo===1?' cliente tiene':' clientes tienen')+' el puntaje más alto'), ': '+fi(P.maximo)+' puntos.'];
+      const podio=P.podio||[];
+      // Qué hizo el cliente (o cada cliente) con el puntaje más alto
+      const hizo=x=>{
+        let t='';
+        if(x.mailsAbiertos!=null) t+= x.mailsAbiertos===3 ? 'abrió los 3 mails' : 'abrió '+fi(x.mailsAbiertos)+' de los 3 mails';
+        if(x.aperturas!=null) t+= (t?' (':'tuvo ')+fi(x.aperturas)+(x.aperturas===1?' apertura':' aperturas')+(t?' en total)':'');
+        if(x.clics!=null) t+= (t?' e hizo ':'hizo ')+(x.clics===0?'ningún clic':fi(x.clics)+(x.clics===1?' clic':' clics'));
+        return t;
+      };
+      const det=(podio[0]&&podio[0].detalle||[]).map(hizo).filter(Boolean);
+      if(det.length===1) partes.push(' '+det[0].charAt(0).toUpperCase()+det[0].slice(1)+'.');
+      else if(det.length>1) partes.push(' '+det.map((t,i)=>(i===0?'Uno ':'otro ')+t).join('; ')+(podio[0].clientes>det.length?'; y '+fi(podio[0].clientes-det.length)+' más':'')+'.');
+      // Los que siguen
+      const sig=podio.slice(1);
+      if(sig.length){
+        const grupo=g=>fi(g.clientes)+(g.clientes===1?' cliente':' clientes')+' con '+fi(g.puntos)+' puntos';
+        partes.push(' '+(P.clientesConMaximo===1?'Lo':'Los')+(sig.length===1&&sig[0].clientes===1?' sigue ':' siguen ')+sig.map(grupo).join(' y ')+'.');
+      }
+      co.replaceChildren(...partes);
       co.hidden=false;
     }
   }
