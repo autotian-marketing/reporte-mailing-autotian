@@ -31,7 +31,7 @@
   .btn{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
   .lead{font-size:19px;margin:0;max-width:62ch}
   .lead b{font-weight:700}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
   .kl{font-size:13px;color:var(--muted);font-weight:600}
   .kv{font-family:Georgia,serif;font-size:34px;margin:2px 0;font-variant-numeric:tabular-nums}
@@ -89,6 +89,25 @@
   .user button{margin-left:8px}
   .muted{color:var(--muted)}
 
+  .filtro{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+  .filtro .modos{display:flex;flex-wrap:wrap;gap:6px}
+  .filtro .btn{min-height:38px;font-size:14px}
+  .filtro .btn[aria-pressed=true]{background:var(--fg);color:#fff;border-color:var(--fg)}
+  .filtro .btn:disabled{opacity:.35;cursor:default}
+  .filtro .btn:focus-visible,.filtro input:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+  .paso,.fechas{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .paso b{min-width:150px;text-align:center;font-size:15px}
+  .fechas label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .fechas input{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:38px}
+  .filtro .hint{margin:0;flex-basis:100%}
+  .graf{overflow-x:auto}
+  .cols{display:flex;align-items:flex-end;gap:4px;min-width:min-content}
+  .colu{flex:1 0 24px;max-width:90px;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .colu b{display:block;color:var(--fg);font-size:12.5px;min-height:18px}
+  .colu .pila{height:120px;display:flex;align-items:flex-end}
+  .colu .pila i{display:flex;align-items:flex-end;width:100%;background:#d3dff6;border-radius:4px 4px 0 0;overflow:hidden}
+  .colu .pila i i{background:var(--c1);border-radius:0}
+
   /* ====== PDF A4 ====== */
   @page{size:A4;margin:10mm 11mm}
   @media print{
@@ -96,9 +115,11 @@
     .wrap{max-width:none;padding:0;gap:5px}
     .btn,.user{display:none!important}
     h1{font-size:16pt} .sub{font-size:8.5pt;margin-top:1px} .upd{font-size:7pt}
-    .lead{font-size:10pt}
-    .kpis{grid-template-columns:repeat(4,1fr);gap:6px}
+    .lead{font-size:10pt;max-width:none}
+    .filtro,.graf-card{display:none!important}
+    .kpis{grid-template-columns:repeat(6,1fr);gap:5px}
     .card{padding:6px 10px;border-radius:7px;break-inside:avoid}
+    .kpis .card{padding:4px 6px} .kpis .kl{font-size:6.6pt;white-space:nowrap} .kpis .kv{font-size:13pt} .kpis .kn{font-size:6pt;line-height:1.25}
     .kl{font-size:7.5pt} .kv{font-size:16pt;margin:0} .kn{font-size:6.8pt}
     h2{font-size:10.5pt;margin-bottom:1px} .hint{font-size:7.5pt;margin-bottom:5px}
     .mails{grid-template-columns:repeat(3,1fr);gap:6px}
@@ -143,9 +164,34 @@
 
   <main id="report" hidden>
 
+  <section class="card filtro" id="filtro" aria-label="Período" hidden>
+    <div class="modos" id="modos">
+      <button class="btn" type="button" data-m="todo">Todo</button>
+      <button class="btn" type="button" data-m="mes">Por mes</button>
+      <button class="btn" type="button" data-m="semana">Por semana</button>
+      <button class="btn" type="button" data-m="fechas">Elegir fechas</button>
+    </div>
+    <div class="paso" id="paso" hidden>
+      <button class="btn" type="button" id="antes" aria-label="Período anterior">‹</button>
+      <b id="periodo" aria-live="polite"></b>
+      <button class="btn" type="button" id="despues" aria-label="Período siguiente">›</button>
+    </div>
+    <div class="fechas" id="fechas" hidden>
+      <label for="desde">Desde <input type="date" id="desde"></label>
+      <label for="hasta">Hasta <input type="date" id="hasta"></label>
+    </div>
+    <p class="hint" id="filtro-hint">Cuenta los mails enviados en ese período y lo que pasó con ellos hasta hoy, aunque el cliente los haya abierto después.</p>
+  </section>
+
   <p class="lead" id="lead"><span class="muted">Cargando datos…</span></p>
 
   <section class="kpis" id="kpis"></section>
+
+  <section class="card graf-card" id="graf-card" hidden>
+    <h2 id="graf-tit">Mails enviados</h2>
+    <div class="legend"><span><i class="sw" style="background:#d3dff6"></i>Enviados</span><span><i class="sw" style="background:var(--c1)"></i>De esos, los que se abrieron</span></div>
+    <div class="graf"><div class="cols" id="cols"></div></div>
+  </section>
 
   <section class="card" id="por-mail">
     <h2>Los 3 mails del circuito</h2>
@@ -195,18 +241,23 @@
     const T = d.totales;
     $('upd').textContent = d.actualizado ? 'Datos actualizados: ' + d.actualizado : '';
 
-    // Frase principal (atemporal, en lenguaje simple)
-    const lead=$('lead'); lead.replaceChildren(
+    // Frase principal (en lenguaje simple)
+    const lead=$('lead');
+    if(d.periodo && !T.enviados) lead.replaceChildren('No se enviaron mails en este período ('+d.periodo+').');
+    else if(d.periodo) lead.replaceChildren(d.periodo.charAt(0).toUpperCase()+d.periodo.slice(1)+': enviamos ', el('b',null,fi(T.enviados)+(T.enviados===1?' mail':' mails')),
+      '. ', el('b',null,'Se abrieron '+fi(T.abrieron)), ' y ', el('b',null,fi(T.cliquearon)+' recibieron un clic'), '.');
+    else lead.replaceChildren(
       'De cada 100 mails que enviamos, ', el('b',null, Math.round(T.pctAbiertos)+' se abren'),
       ' y ', el('b',null, Math.round(T.pctCliqueados)+' reciben un clic'), '.');
 
     // Indicadores
     const k=$('kpis'); k.replaceChildren();
-    [['Clientes impactados', fi(T.clientes), 'suscriptos que recibieron algún mail', 'first'],
+    [['Mails enviados', fi(T.enviados), d.periodo?'en el período elegido':'desde que empezó el circuito', 'first'],
+     ['Clientes impactados', fi(T.clientes), 'suscriptos que recibieron algún mail'],
      ['Mails abiertos', fp(T.pctAbiertos), fi(T.abrieron)+' de '+fi(T.enviados)+' mails enviados'],
      ['Mails con clic', fp(T.pctCliqueados), fi(T.cliquearon)+' de '+fi(T.enviados)+' mails enviados'],
      ['Clientes que respondieron', fp(T.pctClientesConPuntos), fi(T.clientesConPuntos)+' de '+fi(T.clientes)+' abrieron o hicieron clic']
-    ].forEach(([l,v,n,cls])=>{ const c=el('div','card'+(cls?' '+cls:'')); c.append(el('div','kl',l), el('div','kv',v), el('div','kn',n)); k.appendChild(c); });
+    ].concat(T.rebotes==null?[]:[['Mails rebotados', fi(T.rebotes), 'no se pudieron entregar']]).forEach(([l,v,n,cls])=>{ const c=el('div','card'+(cls?' '+cls:'')); c.append(el('div','kl',l), el('div','kv',v), el('div','kn',n)); k.appendChild(c); });
 
     // Los 3 mails
     const ms=$('mails'); ms.replaceChildren();
@@ -223,6 +274,7 @@
       ms.appendChild(c);
     });
     const best=d.mails.find(m=>m.numero===d.masAbierto);
+    $('callout-mail').hidden=true;
     if(best){ const co=$('callout-mail'); co.replaceChildren('El mail que más se abre es el ', el('b',null,best.nombre+' – '+best.descripcion), ': '+fp(best.pctAbiertos)+' de sus envíos se abrió.'); co.hidden=false; }
 
     // Mail 1 por modelo
@@ -230,7 +282,7 @@
     const maxP = Math.max(1, ...d.modelos.map(m=>m.pctAbiertos));
     d.modelos.forEach(m=>{
       if(m.sinEnvios){
-        const row=el('div','model soon'); const nm=el('div','name',m.modelo); nm.appendChild(el('small',null,'Sin envíos todavía'));
+        const row=el('div','model soon'); const nm=el('div','name',m.modelo); nm.appendChild(el('small',null,d.periodo?'Sin envíos en este período':'Sin envíos todavía'));
         const bs=el('div','bars'); const hb=el('div','hb'); hb.append(el('div','track'), el('span','muted','—')); bs.appendChild(hb);
         row.append(nm,bs); md.appendChild(row); return;
       }
@@ -250,11 +302,12 @@
       row.append(nm,bs); md.appendChild(row);
     });
     const tm=d.modelos.find(m=>m.modelo===d.modeloTop);
+    $('callout-modelo').hidden=true;
     if(tm){ const co=$('callout-modelo'); co.replaceChildren('El modelo cuyo mail se abre más es ', el('b',null,tm.modelo), ': '+fp(tm.pctAbiertos)+' de sus envíos se abrió.'); co.hidden=false; }
 
     // Puntaje
     const P=d.puntaje;
-    $('puntaje-hint').textContent = 'Cada vez que un cliente abre un mail suma '+P.puntosApertura+' puntos, y cada clic suma '+P.puntosClic+' puntos más. Según el total, cada cliente queda en un nivel.';
+    $('puntaje-hint').textContent = d.periodo ? 'Es el puntaje de todo el circuito: no cambia con el período. Cada apertura suma '+P.puntosApertura+' puntos y cada clic, '+P.puntosClic+'.' : 'Cada vez que un cliente abre un mail suma '+P.puntosApertura+' puntos, y cada clic suma '+P.puntosClic+' puntos más. Según el total, cada cliente queda en un nivel.';
     const colors=['var(--n0)','var(--n1)','var(--n2)','var(--n3)'];
     const lv=$('levels'); lv.replaceChildren(); const st=$('stack'); st.replaceChildren();
     P.niveles.forEach((n,i)=>{
@@ -290,6 +343,83 @@
     }
   }
 
+  // ---------- Filtro de fechas ----------
+  const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const DIA=864e5, aNum=s=>Date.parse(s+'T00:00:00Z'), aTxt=n=>new Date(n).toISOString().slice(0,10);
+  const lunes=n=>n-((new Date(n).getUTCDay()+6)%7)*DIA;
+  const corta=n=>{ const x=new Date(n); return x.getUTCDate()+'/'+(x.getUTCMonth()+1); };
+  const larga=n=>{ const x=new Date(n); return x.getUTCDate()+' de '+MES[x.getUTCMonth()]+' de '+x.getUTCFullYear(); };
+  const mesDe=(n,k)=>{ const x=new Date(n); return Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+k,1); };
+  let base=null, modo='todo', ancla=0, primero=0, ultimo=0;
+
+  // Rango elegido: [desde, hasta] en días completos, o null si es todo.
+  function rango(){
+    if(modo==='mes') return [ancla, mesDe(ancla,1)-DIA];
+    if(modo==='semana') return [ancla, ancla+6*DIA];
+    if(modo==='fechas'){ const a=aNum($('desde').value), b=aNum($('hasta').value); return isNaN(a)||isNaN(b) ? undefined : [Math.min(a,b), Math.max(a,b)]; }
+    return null;
+  }
+  function nombrePeriodo(r){
+    if(!r) return '';
+    if(modo==='mes'){ const x=new Date(r[0]); return MES[x.getUTCMonth()]+' de '+x.getUTCFullYear(); }
+    return r[0]===r[1] ? larga(r[0]) : (modo==='semana'?'semana del ':'del ')+larga(r[0])+' al '+larga(r[1]);
+  }
+  // Mismo formato que manda el servidor, pero solo con los envíos del rango.
+  function recorte(d,r){
+    const E=d.envios, pc=(a,b)=>b?Math.round(a/b*1000)/10:0, f=E.dias.map(aNum);
+    const filas=E.filas.filter(x=>!r || (f[x[0]]>=r[0] && f[x[0]]<=r[1]));
+    const suma=l=>{ const n=l.length, a=l.filter(x=>x[3]&1).length, c=l.filter(x=>x[3]&2).length; return {enviados:n,abrieron:a,cliquearon:c,pctAbiertos:pc(a,n),pctCliqueados:pc(c,n)}; };
+    const rebotes=filas.filter(x=>x[3]&4).length;
+    if(!r) return Object.assign({},d,{totales:Object.assign({},d.totales,{rebotes:rebotes})});
+    const cl=new Set(filas.map(x=>x[2])), act=new Set(filas.filter(x=>x[3]&3).map(x=>x[2]));
+    const nro=E.mails.map(m=>Number(m.split('|')[0])), det=E.mails.map(m=>m.split('|')[1]);
+    const mails=d.mails.map(m=>Object.assign({},m,suma(filas.filter(x=>nro[x[1]]===m.numero))));
+    const modelos=d.modelos.map(m=>{ const s=suma(filas.filter(x=>nro[x[1]]===1 && det[x[1]]===m.modelo)); return Object.assign({modelo:m.modelo},s,{pocosEnvios:s.enviados<10,sinEnvios:!s.enviados}); })
+      .sort((a,b)=>(a.sinEnvios-b.sinEnvios)||(a.pocosEnvios-b.pocosEnvios)||(b.pctAbiertos-a.pctAbiertos));
+    const mejor=mails.filter(m=>m.abrieron).sort((a,b)=>b.pctAbiertos-a.pctAbiertos)[0], top=modelos.find(m=>!m.pocosEnvios && m.abrieron);
+    return Object.assign({},d,{periodo:nombrePeriodo(r), mails:mails, modelos:modelos, masAbierto:mejor?mejor.numero:null, modeloTop:top?top.modelo:null,
+      totales:Object.assign(suma(filas),{clientes:cl.size,clientesConPuntos:act.size,pctClientesConPuntos:pc(act.size,cl.size),rebotes:rebotes})});
+  }
+  // Columnas por día, por semana o por mes, según el largo del período.
+  function grafico(d,r){
+    const E=d.envios, a=r?r[0]:primero, b=r?r[1]:ultimo, largo=(b-a)/DIA+1;
+    const por=largo<=35?'día':largo<=92?'semana':'mes';
+    const ini=n=>por==='día'?n:por==='semana'?lunes(n):mesDe(n,0), sig=n=>por==='día'?n+DIA:por==='semana'?n+7*DIA:mesDe(n,1);
+    const g=new Map(); for(let n=ini(a);n<=b;n=sig(n)) g.set(n,[0,0]);
+    E.filas.forEach(x=>{ const n=aNum(E.dias[x[0]]); if(n<a||n>b) return; const c=g.get(ini(n)); c[0]++; if(x[3]&1) c[1]++; });
+    const max=Math.max(1,...[...g.values()].map(v=>v[0]));
+    $('graf-tit').textContent='Mails enviados por '+por;
+    $('cols').replaceChildren(...[...g].map(([n,v])=>{
+      const c=el('div','colu'), p=el('div','pila'), t=el('i'), o=el('i'), x=new Date(n);
+      t.style.height=v[0]/max*100+'%'; o.style.height=(v[0]?v[1]/v[0]*100:0)+'%'; t.appendChild(o); p.appendChild(t);
+      const rot=por==='mes'?MES[x.getUTCMonth()].slice(0,3)+' '+String(x.getUTCFullYear()).slice(2):por==='semana'?corta(n)+' al '+corta(n+6*DIA):largo>7?String(x.getUTCDate()):corta(n);
+      c.title=rot+': '+v[0]+' enviados, '+v[1]+' abiertos'; c.append(el('b',null,v[0]?fi(v[0]):''),p,el('div',null,rot)); return c; }));
+    $('graf-card').hidden=!([...g.values()].some(v=>v[0]));
+  }
+  function pintar(){
+    if(!base.envios){ $('filtro').hidden=true; $('graf-card').hidden=true; render(base); return; }
+    $('filtro').hidden=false;
+    document.querySelectorAll('#modos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===modo));
+    $('paso').hidden=!(modo==='mes'||modo==='semana'); $('fechas').hidden=modo!=='fechas'; $('filtro-hint').hidden=modo==='todo';
+    const r=rango(); if(r===undefined) return;
+    if(modo==='mes'||modo==='semana'){
+      $('periodo').textContent=modo==='mes'?nombrePeriodo(r):corta(r[0])+' al '+corta(r[1])+' de '+new Date(r[1]).getUTCFullYear();
+      $('antes').disabled=r[0]<=primero; $('despues').disabled=r[1]>=ultimo;
+    }
+    render(recorte(base,r)); grafico(base,r);
+  }
+  function iniciar(d){
+    base=d;
+    if(d.envios){ const f=d.envios.dias.map(aNum); primero=Math.min(...f); ultimo=Math.max(...f);
+      if(!$('desde').value){ $('desde').value=aTxt(mesDe(ultimo,0)); $('hasta').value=aTxt(ultimo); }
+      for(const i of ['desde','hasta']){ $(i).min=aTxt(primero); } }
+    pintar();
+  }
+  $('modos').addEventListener('click',e=>{ const m=e.target.dataset.m; if(!m) return; modo=m; if(m==='mes') ancla=mesDe(ultimo,0); if(m==='semana') ancla=lunes(ultimo); pintar(); });
+  const mover=k=>{ ancla=modo==='mes'?mesDe(ancla,k):ancla+7*k*DIA; pintar(); };
+  $('antes').addEventListener('click',()=>mover(-1)); $('despues').addEventListener('click',()=>mover(1));
+  $('desde').addEventListener('change',pintar); $('hasta').addEventListener('change',pintar);
+
   function fail(e){ $('lead').replaceChildren(el('span','err','No se pudieron cargar los datos ('+(e && e.message ? e.message : e)+').')); }
 
   // ---------- Ingreso con Google + datos ----------
@@ -315,7 +445,7 @@
       if(d.error){ try{ sessionStorage.removeItem(KEY); }catch(e){}
         return mostrarLogin(d.error==='acceso' ? d.mensaje+' Probá con tu cuenta de la empresa.' : (d.error==='sesion' ? '' : 'No se pudieron cargar los datos: '+d.mensaje)); }
       $('user-email').textContent = d.usuario || ''; $('userbox').hidden=false;
-      render(d);
+      iniciar(d);
     }catch(e){ fail(e); }
   }
   $('btn-salir').addEventListener('click', ()=>{ try{ sessionStorage.removeItem(KEY); }catch(e){} if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect(); mostrarLogin(''); });
