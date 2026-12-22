@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Tu opinión · BYD Autotian</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+  // Dirección del Apps Script (la misma que usa el reporte)
+  const API_URL = "https://script.google.com/macros/s/AKfycbwNm2ABd3rE45KZf3b7Ra15VmLpSPvIOnst2SshOx6camyzR0snxtaOi1NBBcCQqhKe/exec";
+</script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#EEF0F3;font-family:'Inter',Arial,sans-serif;color:#0B0B0C}
+  main{max-width:560px;margin:0 auto;background:#fff;min-height:100vh}
+  header{background:#0B0B0C;padding:20px 24px}
+  header img{display:block;width:150px;height:auto}
+  section{padding:26px 24px}
+  h1{font-size:23px;line-height:30px;font-weight:800;margin:0 0 6px}
+  h2{font-size:16px;line-height:23px;font-weight:700;margin:26px 0 4px}
+  p{font-size:14.5px;line-height:22px;color:#4A4E57;margin:0}
+  .notas{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:18px 0 10px}
+  .notas button{border:0;border-radius:8px;height:44px;font:700 16px 'Inter',Arial,sans-serif;cursor:pointer;padding:0}
+  .elegida .notas button{opacity:.32}
+  .elegida .notas button[aria-pressed=true]{opacity:1;outline:3px solid #0B0B0C;outline-offset:2px}
+  .guia{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:#4A4E57}
+  .guia i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+  .temas{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+  .temas button{border:1.5px solid #C9CCD1;background:#fff;color:#0B0B0C;border-radius:24px;padding:11px 16px;font:600 14px 'Inter',Arial,sans-serif;cursor:pointer}
+  .temas button[aria-pressed=true]{background:#0B0B0C;border-color:#0B0B0C;color:#fff}
+  textarea,input[type=text]{width:100%;border:1.5px solid #C9CCD1;border-radius:10px;padding:12px;font:400 16px 'Inter',Arial,sans-serif;margin-top:10px}
+  label.check{display:flex;gap:10px;align-items:center;font-size:14.5px;margin-top:18px;cursor:pointer}
+  label.check input{width:20px;height:20px;accent-color:#E4002B}
+  .enviar{border:0;border-radius:10px;background:#E4002B;color:#fff;font:700 15px 'Inter',Arial,sans-serif;padding:14px 26px;margin-top:18px;cursor:pointer;width:100%}
+  button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #2F6FDE;outline-offset:2px}
+  #estado{min-height:22px;margin-top:12px;font-size:14px;font-weight:600;color:#1E7B3C}
+  #estado.mal{color:#B3001F}
+  #estado button{border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:0;margin-left:6px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="https://bydautotian.com.ar/image/logo-AC.png" alt="BYD Autotian"></header>
+  <section id="encuesta">
+    <h1 id="titulo">¿Cómo calificás tu experiencia con BYD Autotian?</h1>
+    <p id="bajada">Tocá un número del 1 al 10.</p>
+    <div class="notas" id="notas" role="group" aria-label="Nota del 1 al 10"></div>
+    <div class="guia">
+      <span><i style="background:#2E9E4F"></i><b>9 y 10</b> · Excelente</span>
+      <span><i style="background:#EEBB0A"></i><b>7 y 8</b> · Podemos mejorar</span>
+      <span><i style="background:#D62E2E"></i><b>1 a 6</b> · No estuvimos a la altura</span>
+    </div>
+    <div id="estado" role="status" aria-live="polite"></div>
+    <div id="detalle" hidden>
+      <h2 id="pregunta"></h2>
+      <p>Tocá las opciones que quieras. Se guardan solas.</p>
+      <div class="temas" id="temas"></div>
+      <h2>¿Querés contarnos algo más?</h2>
+      <p>Es opcional.</p>
+      <textarea id="comentario" rows="3" maxlength="1000" aria-label="Comentario opcional"></textarea>
+      <div id="contactar">
+        <label class="check"><input type="checkbox" id="quiere"> Quiero que me contacten</label>
+        <input type="text" id="contacto" maxlength="120" autocomplete="email" placeholder="Tu teléfono o email" aria-label="Tu teléfono o email" hidden>
+      </div>
+      <button class="enviar" id="enviar">Enviar</button>
+    </div>
+  </section>
+  <section id="fin" hidden>
+    <h1>¡Gracias por tu opinión!</h1>
+    <p>Ya la recibimos. Nos ayuda a mejorar tu experiencia en BYD Autotian.</p>
+  </section>
+</main>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const TEMAS = ['Atención de ventas','Administración','Entrega','El auto','Postventa'];
+  const COLORES = ['#D62E2E','#DC3C24','#E2551E','#E96E17','#EF8B12','#F0A30D','#EEBB0A','#DFC00E','#7CB342','#2E9E4F'];
+  const q = new URLSearchParams(location.search);
+  const codigo = /^[A-Za-z0-9-]{1,40}$/.test(q.get('c')||'') ? q.get('c') : '';
+
+  // Un mismo dispositivo actualiza su respuesta durante 30 días, en vez de duplicarla.
+  function idRespuesta(){
+    const clave = 'encuesta-byd' + (codigo ? '-' + codigo : '');
+    try { const g = JSON.parse(localStorage.getItem(clave)); if (g && Date.now() - g.t < 30*864e5) return g.id; } catch(e){}
+    const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2,12);
+    try { localStorage.setItem(clave, JSON.stringify({ id: id, t: Date.now() })); } catch(e){}
+    return id;
+  }
+  const r = { id: idRespuesta(), codigo: codigo, nota: 0, temas: [], comentario: '', contactar: false, contacto: '' };
+
+  // Se manda de a uno y siempre el estado completo, así no se pisan los toques seguidos.
+  let enviando = null, pendiente = false;
+  async function mandar(){
+    const resp = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({ accion:'encuesta' }, r)) });
+    const d = await resp.json();
+    if (!d.ok) throw new Error(d.error || 'respuesta');
+  }
+  function guardar(){
+    pendiente = true;
+    if (!enviando) enviando = (async () => {
+      try { while (pendiente) { pendiente = false; await mandar(); } } finally { enviando = null; }
+    })();
+    return enviando;
+  }
+  function estado(texto, mal, reintentar){
+    $('estado').className = mal ? 'mal' : ''; $('estado').textContent = texto;
+    if (reintentar) { const b = document.createElement('button'); b.textContent = 'Reintentar'; b.onclick = reintentar; $('estado').append(b); }
+  }
+  async function guardarYAvisar(){
+    estado('Guardando…');
+    try { await guardar(); estado('✓ Guardamos tu ' + r.nota); return true; }
+    catch(e) { estado('No pudimos guardar tu respuesta.', true, guardarYAvisar); return false; }
+  }
+
+  function elegir(n){
+    r.nota = n;
+    $('encuesta').classList.add('elegida');
+    [...$('notas').children].forEach((b,i) => b.setAttribute('aria-pressed', i+1===n));
+    $('titulo').textContent = '¡Gracias por tu ' + n + '!';
+    $('bajada').textContent = 'Si querés, podés cambiar la nota.';
+    $('pregunta').textContent = n >= 9 ? '¿Qué fue lo que más te gustó?' : '¿Qué podríamos haber hecho mejor?';
+    $('contactar').hidden = n >= 9;
+    if (n >= 9) { $('quiere').checked = false; $('contacto').hidden = true; r.contactar = false; r.contacto = ''; }
+    $('detalle').hidden = false;
+    guardarYAvisar();
+  }
+  COLORES.forEach((c,i) => {
+    const b = document.createElement('button'); b.textContent = i+1; b.style.background = c;
+    b.style.color = i >= 3 && i <= 8 ? '#0B0B0C' : '#fff'; b.setAttribute('aria-pressed','false');
+    b.onclick = () => elegir(i+1); $('notas').append(b);
+  });
+  TEMAS.forEach(t => {
+    const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed','false');
+    b.onclick = () => {
+      const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on);
+      r.temas = TEMAS.filter((x,i) => $('temas').children[i].getAttribute('aria-pressed') === 'true');
+      guardarYAvisar();
+    };
+    $('temas').append(b);
+  });
+  $('quiere').onchange = () => { $('contacto').hidden = !$('quiere').checked; if ($('quiere').checked) $('contacto').focus(); };
+  $('enviar').onclick = async () => {
+    r.comentario = $('comentario').value.trim(); r.contactar = $('quiere').checked;
+    r.contacto = r.contactar ? $('contacto').value.trim() : '';
+    if (r.contactar && !r.contacto && !codigo) { estado('Dejanos un teléfono o email para contactarte.', true); $('contacto').focus(); return; }
+    $('enviar').disabled = true;
+    if (await guardarYAvisar()) { $('encuesta').hidden = true; $('fin').hidden = false; scrollTo(0,0); }
+    $('enviar').disabled = false;
+  };
+
+  const n = Number(q.get('n'));
+  if (Number.isInteger(n) && n >= 1 && n <= 10) elegir(n);
+})();
+</script>
+</body>
+</html>
