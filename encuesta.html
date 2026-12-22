@@ -79,7 +79,8 @@
   const TEMAS = ['Atención de ventas','Administración','Entrega','El auto','Postventa'];
   const COLORES = ['#D62E2E','#DC3C24','#E2551E','#E96E17','#EF8B12','#F0A30D','#EEBB0A','#DFC00E','#7CB342','#2E9E4F'];
   const q = new URLSearchParams(location.search);
-  const codigo = /^[A-Za-z0-9-]{1,40}$/.test(q.get('c')||'') ? q.get('c') : '';
+  const c = q.get('c') || q.get('amp;c') || '';  // EnvíaloSimple convierte «&c=» en «&amp;c=» en los links
+  const codigo = /^[A-Za-z0-9-]{1,40}$/.test(c) ? c : '';
 
   // Un mismo dispositivo actualiza su respuesta durante 30 días, en vez de duplicarla.
   function idRespuesta(){
